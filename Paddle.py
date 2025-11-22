@@ -1,6 +1,8 @@
 from pygame import *
 from Racket import Paddle
+from random import randint
 from Ball import Ball
+from Mines import Mine
 
 WIDTH, HEIGHT = 1400, 760
 FPS = 60
@@ -13,6 +15,7 @@ class Game:
         self.screen = display.set_mode([WIDTH, HEIGHT])
         self.clock = time.Clock()
         self.running = True
+        self.count = 0
 
         self.player1 = Paddle(20, 370, 10, 100, (0, 0, 255))
         self.player2 = Paddle(1370, 370, 10, 100, (0, 0, 255))
@@ -22,6 +25,8 @@ class Game:
         self.enemy_score = 0
         font.init()
         self.score_font = font.Font(None, 36)
+
+        self.mines = []
 
     def events(self):
         for e in event.get():
@@ -39,16 +44,40 @@ class Game:
         self.ball.movement()
 
         if self.player1.stolk(self.ball) or self.player2.stolk(self.ball):
+            if self.count == 7:
+                self.mines.pop(0)
+                self.mines.append(Mine(randint(WIDTH//2 - 300, WIDTH//2 + 300), randint(HEIGHT//2-200, HEIGHT//2+200)))
+            else:
+                self.mines.append(Mine(randint(WIDTH//2 - 300, WIDTH//2 + 300), randint(HEIGHT//2-200, HEIGHT//2+200)))
+                self.count += 1
             self.ball.speed_x *= -1
             self.ball.speed_x *= 1.05
             self.ball.speed_y *= 1.05
 
+        self.check_mine_collisions()
+
         if self.ball.rect.left <= 0:
             self.enemy_score += 1
             self.ball.reset()
+            self.mines = []
+            self.count = 0
         elif self.ball.rect.right >= WIDTH:
             self.player_score += 1
             self.ball.reset()
+            self.mines = []
+            self.count = 0
+
+    def check_mine_collisions(self):
+        for mine in self.mines:
+            if mine.stolk(self.ball):
+                if self.ball.speed_x > 0:
+                    self.enemy_score += 1
+                else:
+                    self.player_score += 1
+
+                self.ball.reset()
+                self.mines = []
+                self.count = 0
 
     def draw(self):
         self.screen.fill((0, 0, 0))
@@ -61,6 +90,9 @@ class Game:
         self.player1.draw(self.screen)
         self.player2.draw(self.screen)
         self.ball.draw(self.screen)
+
+        for mine in self.mines:
+            mine.draw(self.screen)
 
         player_text = self.score_font.render(str(self.player_score), True, (0, 0, 255))
         enemy_text = self.score_font.render(str(self.enemy_score), True, (0, 0, 255))
